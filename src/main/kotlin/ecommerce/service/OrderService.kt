@@ -12,6 +12,7 @@ import ecommerce.enums.OrderStatus
 import ecommerce.infrastructure.StripeClient
 import ecommerce.repository.CartItemRepositoryJpa
 import ecommerce.repository.CartRepositoryJpa
+import ecommerce.repository.MemberRepositoryJpa
 import ecommerce.repository.OptionRepositoryJpa
 import ecommerce.repository.OrderItemRepositoryJpa
 import ecommerce.repository.OrderRepositoryJpa
@@ -31,6 +32,8 @@ class OrderService(
     private val cartItemRepository: CartItemRepositoryJpa,
     private val cartRepository: CartRepositoryJpa,
     private val stripeClient: StripeClient,
+    private val slackService: SlackService,
+    private val memberRepositoryJpa: MemberRepositoryJpa,
 ) {
     fun place(
         member: Member,
@@ -44,6 +47,7 @@ class OrderService(
             "Insufficient stock. Available=${option.quantity}, requested=${req.quantity}"
         }
 
+        val slackUserId = member.slackUserId
         val amountMinor = toMinorUnits(option.product.price, req.quantity)
 
         val stripeRes =
@@ -54,7 +58,15 @@ class OrderService(
             throw IllegalArgumentException("Payment not approved (status=${stripeRes.status}).")
         }
 
-        val orderId = persistAfterStripeSuccess(member, option.id!!, req.quantity, amountMinor, req.currency, stripeRes)
+        val orderId =
+            persistAfterStripeSuccess(
+                member,
+                option.id!!,
+                req.quantity,
+                amountMinor,
+                req.currency,
+                stripeRes,
+            )
         return PlaceOrderResponse(orderId, stripeRes.status, "Order placed and paid successfully.")
     }
 
@@ -90,16 +102,19 @@ class OrderService(
             ),
         )
 
-        paymentRepository.save(
-            Payment(
-                order = order,
-                amount = amountMinor,
-                currency = currency,
-                status = "PAID",
-                stripeSessionId = stripeRes.id,
-                paymentMethod = "stripe",
-            ),
-        )
+        val payment =
+            paymentRepository.save(
+                Payment(
+                    order = order,
+                    amount = amountMinor,
+                    currency = currency,
+                    status = "PAID",
+                    stripeSessionId = stripeRes.id,
+                    paymentMethod = "stripe",
+                ),
+            )
+
+        slackService.slackCheckoutMessage(member, option, payment)
 
         option.quantity -= requestedQty
         optionRepository.save(option)
@@ -114,7 +129,7 @@ class OrderService(
         return order.id!!
     }
 
-    private fun toMinorUnits(
+    fun toMinorUnits(
         unitPrice: Double,
         qty: Long,
     ): Long =

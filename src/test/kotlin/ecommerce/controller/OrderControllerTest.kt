@@ -72,7 +72,8 @@ class OrderControllerTest
         @Test
         fun `placeOrder - returns 201 with Location and response body`() {
             val memberId = 42L
-            val member = Member(id = memberId, name = "Jane", email = "jane@example.com", password = "pw", role = "USER")
+            val member =
+                Member(id = memberId, name = "Jane", email = "jane@example.com", password = "pw", role = "USER", slackUserId = "sometoken")
             given(memberRepository.findById(memberId)).willReturn(Optional.of(member))
 
             val req = PlaceOrderRequest(optionId = 1001L, quantity = 2L, currency = "usd", paymentMethod = "pm_card_visa")
@@ -111,7 +112,8 @@ class OrderControllerTest
         @Test
         fun `placeOrder - service error returns 400 with message`() {
             val memberId = 42L
-            val member = Member(id = memberId, name = "Jane", email = "jane@example.com", password = "pw", role = "USER")
+            val member =
+                Member(id = memberId, name = "Jane", email = "jane@example.com", password = "pw", role = "USER", slackUserId = "sometoken")
             given(memberRepository.findById(memberId)).willReturn(Optional.of(member))
 
             val req =

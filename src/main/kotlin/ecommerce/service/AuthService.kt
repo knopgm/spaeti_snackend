@@ -3,10 +3,12 @@ package ecommerce.service
 import ecommerce.dto.MemberResponse
 import ecommerce.dto.TokenRequest
 import ecommerce.dto.TokenResponse
+import ecommerce.entity.Cart
 import ecommerce.entity.Member
 import ecommerce.handler.AuthorizationException
 import ecommerce.handler.ValidationException
 import ecommerce.infrastructure.JWTProvider
+import ecommerce.repository.CartRepositoryJpa
 import ecommerce.repository.MemberRepositoryJpa
 import org.springframework.stereotype.Service
 
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service
 class AuthService(
     private val jwtTokenProvider: JWTProvider,
     private val memberRepository: MemberRepositoryJpa,
+    private val cartRepositoryJpa: CartRepositoryJpa,
 ) {
     fun createToken(tokenRequest: TokenRequest): TokenResponse {
         val member =
@@ -42,8 +45,12 @@ class AuthService(
                     email = tokenRequest.email,
                     password = tokenRequest.password,
                     role = role,
+                    slackUserId = null,
                 ),
             )
+
+        val newCart = Cart(memberId = member.id!!)
+        cartRepositoryJpa.save(newCart)
 
         val accessToken = jwtTokenProvider.createToken(member.email)
         return TokenResponse(accessToken)
@@ -62,6 +69,7 @@ class AuthService(
             email = member.email,
             role = member.role,
             name = member.name,
+            slackUserId = member.slackUserId,
         )
     }
 }

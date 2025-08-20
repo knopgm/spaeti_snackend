@@ -52,7 +52,7 @@ class CartControllerTest {
 
     private val token = "mocked-jwt-token"
     private val memberResponse =
-        MemberResponse(id = 1L, email = "user@example.com", name = "John Doe", role = UserRole.USER.name)
+        MemberResponse(id = 1L, email = "user@example.com", name = "John Doe", role = UserRole.USER.name, slackUserId = token)
     private val cartRequest = CartRequest(productOptionId = 100L)
 
     @BeforeEach
